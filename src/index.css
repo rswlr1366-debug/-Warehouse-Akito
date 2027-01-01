@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Cairo", "Chakra Petch", system-ui, sans-serif;
+  --font-display: "Chakra Petch", "Cairo", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+html,
+body,
+#root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background-color: #0b0e12;
+  color: #f1f5f9;
+  font-family: "Cairo", "Chakra Petch", system-ui, sans-serif;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input,
+textarea,
+select {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.font-display {
+  font-family: "Chakra Petch", "Cairo", sans-serif;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.wc-panel {
+  background-color: rgba(13, 17, 23, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.wc-panel-solid {
+  background-color: #0f141b;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.wc-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.wc-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.wc-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.4);
+}
+
+.wc-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 3px;
+}
+
+.wc-safe-pad {
+  padding-top: max(8px, var(--sat));
+  padding-bottom: max(8px, var(--sab));
+  padding-left: max(10px, var(--sal));
+  padding-right: max(10px, var(--sar));
+}
+
+.wc-modal-safe {
+  max-height: calc(100dvh - max(16px, var(--sat) + var(--sab) + 12px));
+}
+
+/* Ergonomic safe-area aware anchors for MobileControls in any landscape phone */
+.wc-touch-left {
+  left: max(10px, var(--sal));
+}
+
+.wc-touch-right {
+  right: max(10px, var(--sar));
+}
+
+.wc-touch-bottom {
+  bottom: max(8px, var(--sab));
+}
+
+input[type="range"] {
+  accent-color: #f59e0b;
+}
+
+/* Prevent WebGL canvas drag/zoom gestures on mobile */
+canvas {
+  touch-action: none;
+  display: block;
+}

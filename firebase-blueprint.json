@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private player account profile, currencies, character selection, stats, and owned shop items.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "character": { "type": "string", "enum": ["Adam", "Soldier", "Operator"] },
+        "primaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "maxLength": 7 },
+        "secondaryColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "maxLength": 7 },
+        "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "maxLength": 7 },
+        "coins": { "type": "number" },
+        "uc": { "type": "number" },
+        "level": { "type": "number" },
+        "xp": { "type": "number" },
+        "matches": { "type": "number" },
+        "wins": { "type": "number" },
+        "kills": { "type": "number" },
+        "deaths": { "type": "number" },
+        "headshots": { "type": "number" },
+        "damage": { "type": "number" },
+        "ownedItems": { "type": "array" },
+        "equippedSkins": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "character", "primaryColor", "secondaryColor", "accentColor", "coins", "uc", "level", "xp", "matches", "wins", "kills", "deaths", "headshots", "damage", "ownedItems", "createdAt", "updatedAt"]
+    },
+    "PurchaseRecord": {
+      "title": "PurchaseRecord",
+      "description": "Immutable receipt of a shop purchase.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "currency": { "type": "string", "enum": ["coins", "uc"] },
+        "price": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "itemId", "currency", "price", "createdAt"]
+    },
+    "MissionClaim": {
+      "title": "MissionClaim",
+      "description": "Tracks player mission completion and reward claims.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "missionId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimed": { "type": "boolean" },
+        "rewardCoins": { "type": "number" },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "missionId", "claimed", "rewardCoins", "claimedAt"]
+    },
+    "DriveAssetRef": {
+      "title": "DriveAssetRef",
+      "description": "Reference metadata for a file uploaded to the user Google Drive.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "driveFileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["image", "character", "backup"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "driveFileId", "name", "mimeType", "kind", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserAccount" },
+      "description": "Player profile, currencies, stats, and owned shop items (private to owner)."
+    },
+    "/users/{userId}/purchases/{purchaseId}": {
+      "schema": { "$ref": "PurchaseRecord" },
+      "description": "Shop purchase history for the authenticated player."
+    },
+    "/users/{userId}/missions/{missionId}": {
+      "schema": { "$ref": "MissionClaim" },
+      "description": "Claimed mission rewards per player."
+    },
+    "/users/{userId}/driveFiles/{fileRefId}": {
+      "schema": { "$ref": "DriveAssetRef" },
+      "description": "Metadata references for files uploaded to Google Drive."
+    }
+  }
+}

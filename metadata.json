@@ -1,0 +1,6 @@
+{
+  "name": "Warehouse Combat",
+  "description": "لعبة تصويب وقتال جماعية ثلاثية الأبعاد داخل مستودع صناعي ضخم حتى 5 لاعبين مع شخصيات وأسلحة ومناظير وحقيبة ظهر وقنابل.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

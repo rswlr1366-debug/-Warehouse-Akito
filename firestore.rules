@@ -1,0 +1,153 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isHexColor(c) {
+      return c is string && c.size() == 7 && c.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'character', 'primaryColor', 'secondaryColor', 'accentColor',
+        'coins', 'uc', 'level', 'xp', 'matches', 'wins', 'kills', 'deaths', 'headshots', 'damage',
+        'ownedItems', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'character', 'primaryColor', 'secondaryColor', 'accentColor',
+        'coins', 'uc', 'level', 'xp', 'matches', 'wins', 'kills', 'deaths', 'headshots', 'damage',
+        'ownedItems', 'equippedSkins', 'createdAt', 'updatedAt'
+      ]) &&
+      data.uid == request.auth.uid &&
+      isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32 &&
+      data.character in ['Tariq', 'Rashed', 'Karim', 'Adam', 'Soldier', 'Operator'] &&
+      isHexColor(data.primaryColor) &&
+      isHexColor(data.secondaryColor) &&
+      isHexColor(data.accentColor) &&
+      data.coins is number && data.coins >= 0 && data.coins <= 10000000 &&
+      data.uc is number && data.uc >= 0 && data.uc <= 1000000 &&
+      data.level is number && data.level >= 1 && data.level <= 200 &&
+      data.xp is number && data.xp >= 0 && data.xp <= 100000000 &&
+      data.matches is number && data.matches >= 0 &&
+      data.wins is number && data.wins >= 0 &&
+      data.kills is number && data.kills >= 0 &&
+      data.deaths is number && data.deaths >= 0 &&
+      data.headshots is number && data.headshots >= 0 &&
+      data.damage is number && data.damage >= 0 &&
+      data.ownedItems is list && data.ownedItems.size() <= 64 &&
+      (data.ownedItems.size() == 0 || data.ownedItems[0] is string) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll(['ownerId', 'itemId', 'currency', 'price', 'createdAt']) &&
+      data.keys().hasOnly(['ownerId', 'itemId', 'currency', 'price', 'createdAt']) &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.ownerId) &&
+      isValidId(data.itemId) &&
+      data.currency in ['coins', 'uc'] &&
+      data.price is number && data.price >= 0 && data.price <= 100000 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidMissionClaim(data) {
+      return data.keys().hasAll(['ownerId', 'missionId', 'claimed', 'rewardCoins', 'claimedAt']) &&
+      data.keys().hasOnly(['ownerId', 'missionId', 'claimed', 'rewardCoins', 'claimedAt']) &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.ownerId) &&
+      isValidId(data.missionId) &&
+      data.claimed is bool &&
+      data.rewardCoins is number && data.rewardCoins >= 0 && data.rewardCoins <= 50000 &&
+      data.claimedAt is timestamp;
+    }
+
+    function isValidDriveFileRef(data) {
+      return data.keys().hasAll(['ownerId', 'driveFileId', 'name', 'mimeType', 'kind', 'createdAt']) &&
+      data.keys().hasOnly(['ownerId', 'driveFileId', 'name', 'mimeType', 'kind', 'createdAt']) &&
+      data.ownerId == request.auth.uid &&
+      isValidId(data.ownerId) &&
+      isValidId(data.driveFileId) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+      data.kind in ['image', 'character', 'backup'] &&
+      data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserAccount(incoming()) &&
+        incoming().uid == userId &&
+        incoming().coins == 2500 &&
+        incoming().uc == 350 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'character', 'primaryColor', 'secondaryColor', 'accentColor', 'equippedSkins', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['matches', 'wins', 'kills', 'deaths', 'headshots', 'damage', 'level', 'xp', 'coins', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['coins', 'uc', 'ownedItems', 'updatedAt'])
+        );
+      allow delete: if false;
+
+      match /purchases/{purchaseId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(purchaseId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(purchaseId) &&
+          isValidPurchase(incoming()) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update, delete: if false;
+      }
+
+      match /missions/{missionId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(missionId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(missionId) &&
+          isValidMissionClaim(incoming()) &&
+          incoming().claimedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow update, delete: if false;
+      }
+
+      match /driveFiles/{fileRefId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(fileRefId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(fileRefId) &&
+          isValidDriveFileRef(incoming()) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(fileRefId);
+        allow update: if false;
+      }
+    }
+  }
+}
