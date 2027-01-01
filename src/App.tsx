@@ -87,6 +87,7 @@ import { RankPanel } from './components/RankPanel.tsx';
 import { GameHUD } from './components/GameHUD.tsx';
 import { MobileControls } from './components/MobileControls.tsx';
 import { ResultsScreen } from './components/ResultsScreen.tsx';
+import { TacticalMapModal } from './components/TacticalMapModal.tsx';
 
 const SETTINGS_KEY = 'wc_settings_v1';
 const PROFILE_KEY = 'wc_profile_v1';
@@ -229,11 +230,20 @@ function loadSettings(): GameSettings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<GameSettings>;
+    const mergedMobileButtons = { ...DEFAULT_SETTINGS.mobileButtons };
+    if (parsed.mobileButtons && typeof parsed.mobileButtons === 'object') {
+      (Object.keys(DEFAULT_SETTINGS.mobileButtons) as Array<keyof GameSettings['mobileButtons']>).forEach((k) => {
+        const entry = parsed.mobileButtons?.[k];
+        if (entry && typeof entry === 'object') {
+          mergedMobileButtons[k] = { ...DEFAULT_SETTINGS.mobileButtons[k], ...entry };
+        }
+      });
+    }
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
       scopeSens: { ...DEFAULT_SETTINGS.scopeSens, ...(parsed.scopeSens ?? {}) },
-      mobileButtons: { ...DEFAULT_SETTINGS.mobileButtons, ...(parsed.mobileButtons ?? {}) },
+      mobileButtons: mergedMobileButtons,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -315,8 +325,17 @@ export default function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [roomError, setRoomError] = useState<string | null>(null);
   const [activePanel, setActivePanel] = useState<OverlayPanel>('none');
+  const [showMap, setShowMap] = useState(false);
+  const [waypoint, setWaypoint] = useState<{ x: number; z: number } | null>(null);
   const [previewOverride, setPreviewOverride] = useState<{ weaponId: WeaponId; skinId: string } | null>(null);
   const [contextLost, setContextLost] = useState(false);
+
+  useEffect(() => {
+    if (room?.phase !== 'playing') {
+      setShowMap(false);
+      setWaypoint(null);
+    }
+  }, [room?.phase]);
 
   // Firebase Auth, Firestore economy, and in-memory Google Drive token
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -1202,6 +1221,13 @@ export default function App() {
           return next;
         });
       },
+      onToggleMap: () => {
+        setShowMap((m) => {
+          const next = !m;
+          if (next) engine.exitPointerLock();
+          return next;
+        });
+      },
       onUseHeal: () => startHeal(),
       onPointerLockChange: () => {},
       onContextLost: () => setContextLost(true),
@@ -1330,6 +1356,8 @@ export default function App() {
         setResultsData(null);
         setKillFeed([]);
         setActivePanel('none');
+        setShowMap(false);
+        setWaypoint(null);
         const freshInv = createStartingInventory();
         const preset =
           progressRef.current.loadoutPresets.find((p) => p.id === progressRef.current.activeLoadoutId) ??
@@ -1715,6 +1743,8 @@ export default function App() {
             muted={settings.muted}
             crosshairColor={settings.crosshairColor}
             crosshairStyle={settings.crosshairStyle}
+            mobileButtons={settings.mobileButtons}
+            waypoint={waypoint}
             onToggleMute={() => setSettings((s) => ({ ...s, muted: !s.muted }))}
             onPickup={() => engineRef.current?.triggerPickup()}
             onPickupById={(id) => engineRef.current?.triggerPickupById(id)}
@@ -1733,6 +1763,10 @@ export default function App() {
               engineRef.current?.exitPointerLock();
               setActivePanel('inventory');
             }}
+            onOpenMap={() => {
+              engineRef.current?.exitPointerLock();
+              setShowMap(true);
+            }}
             onOpenSettings={() => {
               engineRef.current?.exitPointerLock();
               setActivePanel('settings');
@@ -1741,7 +1775,7 @@ export default function App() {
             onRequestLock={() => engineRef.current?.requestPointerLock()}
           />
 
-          {isMobileMode && activePanel === 'none' && alive && (
+          {isMobileMode && activePanel === 'none' && !showMap && alive && (
             <MobileControls
               settings={settings}
               inv={inv}
@@ -1760,6 +1794,16 @@ export default function App() {
               onHeal={() => startHeal()}
               onOpenInventory={() => setActivePanel('inventory')}
               onSwitchWeapon={cycleWeapon}
+            />
+          )}
+
+          {showMap && (
+            <TacticalMapModal
+              hud={hud}
+              room={room}
+              waypoint={waypoint}
+              onSetWaypoint={setWaypoint}
+              onClose={() => setShowMap(false)}
             />
           )}
         </>

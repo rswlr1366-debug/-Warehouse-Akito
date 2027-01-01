@@ -151,7 +151,11 @@ export function ShopPanel({
 
   // Sync live 3D showcase preview whenever player switches item/tab
   useEffect(() => {
-    if (!onPreviewItem || !selectedItem) return;
+    if (!onPreviewItem) return;
+    if (!selectedItem) {
+      onPreviewItem(null);
+      return;
+    }
     if (selectedItem.category === 'weapon' && selectedItem.weaponId) {
       onPreviewItem({
         kind: 'weapon',

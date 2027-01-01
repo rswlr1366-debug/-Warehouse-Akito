@@ -95,6 +95,7 @@ export interface EngineCallbacks {
   }) => void;
   onSwitchWeaponSlot: (slot: 'primary' | 'secondary' | 'pistol') => void;
   onToggleInventory: () => void;
+  onToggleMap?: () => void;
   onUseHeal: () => void;
   onPointerLockChange: (locked: boolean) => void;
   onContextLost: () => void;
@@ -235,7 +236,10 @@ export class WarehouseEngine {
   private backpackLevel: GearLevel = 1;
   private localChar: CharacterId = 'Tariq';
   private localOutfit: OutfitColors = { primary: '#3b3d40', secondary: '#2d4668', accent: '#1f2937' };
+  private localTeam: TeamId = 'blue';
   private localAlive = true;
+  private currentEyeH = 1.62;
+  private recoilPitchRecover = 0;
 
   private shopPreview: {
     kind: 'weapon' | 'character';
@@ -533,9 +537,11 @@ export class WarehouseEngine {
       this.keys.clear();
       this.exitPointerLock();
       this.localRig.root.visible = true;
+      this.localRig.setGear(0, 0, 0);
       this.localRig.setShowcaseMode(true, false);
       this.fpWeaponRoot.visible = false;
       for (const actor of this.remotes.values()) {
+        actor.rig.setGear(0, 0, 0);
         actor.rig.setShowcaseMode(true, false);
       }
     } else {
@@ -543,8 +549,10 @@ export class WarehouseEngine {
       this.cameraMode = this.settings.defaultCamera;
       this.fpWeaponRoot.visible = this.cameraMode === 'fps';
       this.localRig.root.visible = this.cameraMode === 'tps';
+      this.localRig.setGear(this.helmetLevel, this.armorLevel, this.backpackLevel);
       this.localRig.setShowcaseMode(false, false);
       for (const actor of this.remotes.values()) {
+        actor.rig.setGear(actor.summary.helmetLevel, actor.summary.armorLevel, actor.summary.backpackLevel);
         actor.rig.setShowcaseMode(false, false);
       }
       this.camera.up.set(0, 1, 0);
@@ -706,7 +714,13 @@ export class WarehouseEngine {
     this.helmetLevel = helmet;
     this.armorLevel = armor;
     this.backpackLevel = backpack;
-    this.localRig.setGear(helmet, armor, backpack);
+    if (!this.shopPreview) {
+      this.localRig.setGear(
+        this.mode === 'playing' ? helmet : 0,
+        this.mode === 'playing' ? armor : 0,
+        this.mode === 'playing' ? backpack : 0,
+      );
+    }
     this.localRig.setWeapon(weaponId, scopeId, this.equippedSkins[weaponId] ?? null);
     this.localRig.setSecondaryWeapon(secondaryWeaponId, secondaryWeaponId ? (this.equippedSkins[secondaryWeaponId] ?? null) : null);
     if (weaponChanged || skins) {
@@ -725,6 +739,8 @@ export class WarehouseEngine {
     this.targetYaw = yaw;
     this.pitch = 0;
     this.targetPitch = 0;
+    this.recoilPitchRecover = 0;
+    this.currentEyeH = 1.62;
     this.camera.up.set(0, 1, 0);
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.set(0, yaw, 0, 'YXZ');
@@ -885,7 +901,10 @@ export class WarehouseEngine {
   public syncRemotePlayers(players: PlayerSummary[], selfId: string | null): void {
     const seen = new Set<string>();
     for (const p of players) {
-      if (p.id === selfId) continue;
+      if (p.id === selfId) {
+        this.localTeam = p.team;
+        continue;
+      }
       seen.add(p.id);
       let actor = this.remotes.get(p.id);
       if (!actor) {
@@ -1252,9 +1271,11 @@ export class WarehouseEngine {
       }
     }
 
-    // Apply recoil to target pitch/yaw (smooth follow)
-    this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + def.recoilPitch * (this.ads ? 0.65 : 1), -1.28, 1.28);
-    this.targetYaw += (Math.random() - 0.5) * def.recoilYaw * (this.ads ? 0.65 : 1);
+    // Apply controlled recoil with reduced ADS climb and smooth automatic recovery
+    const pitchKick = def.recoilPitch * (this.ads ? 0.22 : 0.72);
+    this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + pitchKick, -1.25, 1.25);
+    this.recoilPitchRecover = Math.min(0.14, this.recoilPitchRecover + pitchKick * 0.72);
+    this.targetYaw += (Math.random() - 0.5) * def.recoilYaw * (this.ads ? 0.35 : 0.85);
 
     this.callbacks.onShoot({
       weaponId: this.activeWeapon,
@@ -1291,6 +1312,49 @@ export class WarehouseEngine {
 
     pos.x = THREE.MathUtils.clamp(pos.x, -MAP_HALF_W + r, MAP_HALF_W - r);
     pos.z = THREE.MathUtils.clamp(pos.z, -MAP_HALF_D + r, MAP_HALF_D - r);
+  }
+
+  private applyAdsAimAssist(dt: number): void {
+    if (!this.ads || !this.localAlive || this.mode !== 'playing') return;
+    const origin = this.camera.position;
+    this.camera.getWorldDirection(_dir);
+    const maxDist = Math.min(WEAPONS[this.activeWeapon].range, 65);
+    const maxConeRad = 0.135; // ~7.7 deg gentle assist cone
+
+    let bestAngle = maxConeRad;
+    let bestYaw = 0;
+    let bestPitch = 0;
+    let found = false;
+
+    for (const actor of this.remotes.values()) {
+      if (!actor.summary.alive || actor.summary.team === this.localTeam) continue;
+      const chestY = actor.summary.stance === 'prone' ? 0.26 : actor.summary.stance === 'crouch' ? 0.82 : 1.32;
+      _v2.set(actor.rig.root.position.x, actor.rig.root.position.y + chestY, actor.rig.root.position.z);
+      _v1.copy(_v2).sub(origin);
+      const dist = _v1.length();
+      if (dist < 1.1 || dist > maxDist) continue;
+      _v1.divideScalar(dist);
+      const dot = THREE.MathUtils.clamp(_dir.dot(_v1), -1, 1);
+      const ang = Math.acos(dot);
+      if (ang >= bestAngle) continue;
+
+      // Ensure enemy chest is not occluded behind walls or crates
+      this.raycaster.set(origin, _v1);
+      this.raycaster.far = dist - 0.35;
+      if (this.raycaster.intersectObjects(this.bulletBlockers, false).length > 0) continue;
+
+      bestAngle = ang;
+      bestYaw = Math.atan2(-_v1.x, -_v1.z);
+      bestPitch = Math.asin(THREE.MathUtils.clamp(_v1.y, -0.95, 0.95));
+      found = true;
+    }
+
+    if (!found) return;
+    const yawDiff = Math.atan2(Math.sin(bestYaw - this.targetYaw), Math.cos(bestYaw - this.targetYaw));
+    const pitchDiff = bestPitch - this.targetPitch;
+    const blend = Math.min(0.28, 3.8 * dt * (1 - bestAngle / maxConeRad));
+    this.targetYaw += yawDiff * blend;
+    this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + pitchDiff * blend, -1.25, 1.25);
   }
 
   private updatePlayer(dt: number): void {
@@ -1384,20 +1448,29 @@ export class WarehouseEngine {
       }
     }
 
+    // Soft ADS aim assist & smooth vertical recoil recovery
+    this.applyAdsAimAssist(dt);
+    if (this.recoilPitchRecover > 0.0004 && (!this.firingHeld || this.fireCooldown > 0.015 || !WEAPONS[this.activeWeapon].auto)) {
+      const recStep = this.recoilPitchRecover * (1 - Math.exp(-7.5 * dt));
+      this.targetPitch = THREE.MathUtils.clamp(this.targetPitch - recStep, -1.25, 1.25);
+      this.recoilPitchRecover -= recStep;
+    }
+
     // Update camera FOV (real scope zoom!)
     const targetFov = this.ads ? SCOPES[this.activeScope].fov : sprinting ? 80 : 74;
-    this.currentFov = THREE.MathUtils.damp(this.currentFov, targetFov, 14, dt);
+    this.currentFov = THREE.MathUtils.damp(this.currentFov, targetFov, 16, dt);
     if (Math.abs(this.camera.fov - this.currentFov) > 0.05) {
       this.camera.fov = this.currentFov;
       this.camera.updateProjectionMatrix();
     }
 
-    // Smoothly damp yaw/pitch toward target for silky touch & mouse feel
-    this.yaw = THREE.MathUtils.damp(this.yaw, this.targetYaw, 32, dt);
-    this.pitch = THREE.MathUtils.damp(this.pitch, this.targetPitch, 32, dt);
+    // Smoothly damp yaw/pitch and crouch/prone eye height for fluid movement
+    this.yaw = THREE.MathUtils.damp(this.yaw, this.targetYaw, 38, dt);
+    this.pitch = THREE.MathUtils.damp(this.pitch, this.targetPitch, 38, dt);
 
-    const eyeH = this.stance === 'prone' ? 0.46 : this.stance === 'crouch' ? 1.08 : 1.62;
-    const headPos = _v2.set(this.localPos.x, this.localPos.y + eyeH, this.localPos.z);
+    const targetEyeH = this.stance === 'prone' ? 0.44 : this.stance === 'crouch' ? 1.08 : 1.62;
+    this.currentEyeH = THREE.MathUtils.damp(this.currentEyeH, targetEyeH, 13, dt);
+    const headPos = _v2.set(this.localPos.x, this.localPos.y + this.currentEyeH, this.localPos.z);
 
     // Keep camera strictly level (zero roll Z) on both FPS & TPS
     this.camera.up.set(0, 1, 0);
@@ -1519,18 +1592,16 @@ export class WarehouseEngine {
       return;
     }
 
-    // Live Shop 3D Soldier / Gear Showcase (matching PUBG Mobile Appearance tab!)
+    // Live Shop 3D Soldier / Gear Showcase
     if (this.shopPreview?.kind === 'character') {
       this.shopPreviewWeaponGroup.visible = false;
       this.localRig.root.visible = true;
-      // Show 3D rig when inspecting helmet or backpack skin; show exact photorealistic PNG relief for outfit previews!
-      const show3DGear = Boolean(this.shopPreview.focusBack || this.shopPreview.helmetSkinId || this.shopPreview.backpackSkinId);
-      this.localRig.setShowcaseMode(true, show3DGear);
+      this.localRig.setShowcaseMode(true, false);
       for (const actor of this.remotes.values()) {
         actor.rig.root.visible = false;
       }
       const targetRot = this.shopPreview.focusBack ? Math.PI - 0.36 : Math.sin(this.elapsed * 0.65) * 0.14;
-      this.localRig.root.position.set(-0.92, 0, 4.5);
+      this.localRig.root.position.set(-0.78, 0, 4.5);
       this.localRig.root.rotation.y = THREE.MathUtils.damp(this.localRig.root.rotation.y, targetRot, 7, dt);
       this.localRig.animate(dt, this.elapsed, {
         moving: false,
@@ -1543,10 +1614,10 @@ export class WarehouseEngine {
         grounded: true,
       });
       this.camera.up.set(0, 1, 0);
-      this.camera.position.set(0.08, 1.38, 7.85);
-      this.camera.lookAt(0.02, 1.04, 4.5);
-      if (Math.abs(this.camera.fov - 46) > 0.2) {
-        this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 46, 8, dt);
+      this.camera.position.set(0.04, 1.38, 6.75);
+      this.camera.lookAt(0.0, 1.02, 4.5);
+      if (Math.abs(this.camera.fov - 44) > 0.2) {
+        this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 44, 8, dt);
         this.camera.updateProjectionMatrix();
       }
       return;
@@ -1605,13 +1676,13 @@ export class WarehouseEngine {
     // Frame straight into the futuristic snowy Alpine hangar so feet land squarely on the circular floor emblem
     this.camera.up.set(0, 1, 0);
     this.camera.position.set(
-      Math.sin(this.showcaseAngle * 0.3) * 0.12,
-      squadCount > 0 ? 1.56 : 1.44,
-      squadCount > 0 ? 9.1 : 8.15,
+      Math.sin(this.showcaseAngle * 0.3) * 0.1,
+      squadCount > 0 ? 1.52 : 1.4,
+      squadCount > 0 ? 8.3 : 6.45,
     );
-    this.camera.lookAt(0, squadCount > 0 ? 1.05 : 1.02, 4.5);
-    if (Math.abs(this.camera.fov - 48) > 0.2) {
-      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 48, 6, dt);
+    this.camera.lookAt(0, squadCount > 0 ? 1.04 : 1.0, 4.5);
+    if (Math.abs(this.camera.fov - 44) > 0.2) {
+      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, 44, 6, dt);
       this.camera.updateProjectionMatrix();
     }
   }
@@ -1629,8 +1700,13 @@ export class WarehouseEngine {
     // Remote actors interpolation (skip overwriting positions during showcase)
     if (this.mode === 'playing') {
       for (const actor of this.remotes.values()) {
-        actor.rig.root.position.lerp(actor.targetPos, 1 - Math.exp(-14 * dt));
-        actor.rig.root.rotation.y = actor.targetYaw + Math.PI;
+        actor.rig.root.position.lerp(actor.targetPos, 1 - Math.exp(-15 * dt));
+        const desiredRotY = actor.targetYaw + Math.PI;
+        const yawDelta = Math.atan2(
+          Math.sin(desiredRotY - actor.rig.root.rotation.y),
+          Math.cos(desiredRotY - actor.rig.root.rotation.y),
+        );
+        actor.rig.root.rotation.y += yawDelta * (1 - Math.exp(-16 * dt));
         actor.recoil = THREE.MathUtils.damp(actor.recoil, 0, 12, dt);
         if (!actor.summary.alive) actor.deathTime += dt;
         else actor.deathTime = 0;
@@ -1873,6 +1949,7 @@ export class WarehouseEngine {
     else if (e.code === 'Digit3') this.callbacks.onSwitchWeaponSlot('pistol');
     else if (e.code === 'KeyH') this.callbacks.onUseHeal();
     else if (e.code === 'Tab' || e.code === 'KeyI') this.callbacks.onToggleInventory();
+    else if (e.code === 'KeyM') this.callbacks.onToggleMap?.();
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {

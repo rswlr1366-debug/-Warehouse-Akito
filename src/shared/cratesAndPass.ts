@@ -1,5 +1,4 @@
 import type { CharacterId, Rarity, ScopeId, WeaponId } from './gameData.ts';
-import { CHARACTER_OUTFIT_MAP } from './characterSkins.ts';
 import { WEAPON_SKIN_MAP } from './weaponSkins.ts';
 import { BACKPACK_SKIN_MAP, HELMET_SKIN_MAP } from './gearSkins.ts';
 
@@ -50,22 +49,6 @@ export interface SpinResultItem {
 
 const COIN_ICON = '/assets/aistudio/image_e711c4e8_e466f378.png';
 const AK_ICON = '/assets/aistudio/image_d0781919_3c2c1bee.png';
-
-function outfitReward(id: string, weight: number): CrateRewardItem {
-  const o = CHARACTER_OUTFIT_MAP[id];
-  return {
-    id: o.id,
-    kind: 'outfit',
-    nameAr: o.nameAr,
-    nameEn: o.name,
-    rarity: o.rarity,
-    image: o.image,
-    isCutout: true,
-    weight,
-    character: o.character,
-    skinId: o.id,
-  };
-}
 
 function weaponReward(id: string, weight: number): CrateRewardItem {
   const w = WEAPON_SKIN_MAP[id];
@@ -128,7 +111,7 @@ function currencyReward(kind: 'coins' | 'uc', amount: number, weight: number, ra
 }
 
 /**
- * 4 Themed Crates matching Weapons + Outfits + Gear (NO unavailable placeholders, NO outfit_iraq_military).
+ * 4 Themed Crates matching available Weapons + Helmets + Backpacks + Currencies.
  * Odds are challenging yet fair:
  * - Legendary ~ 2.0–2.4% total
  * - Epic ~ 12%
@@ -141,27 +124,26 @@ export const CRATES: CrateDef[] = [
     id: 'crate_inferno',
     nameAr: 'صندوق الجحيم الناري',
     nameEn: 'INFERNO CRATE',
-    subtitleAr: 'بدلة الحمم + لهب AKM و M4A1 القرمزي',
+    subtitleAr: 'لهب AKM و M4A1 القرمزي + حقيبة النار والجليد',
     accentColor: '#f97316',
     bgGradient: 'linear-gradient(145deg, rgba(154,52,18,0.68) 0%, rgba(45,16,12,0.92) 55%, rgba(16,12,12,0.98) 100%)',
     singleCost: 60,
     tenCost: 540,
     currency: 'uc',
-    heroImage: CHARACTER_OUTFIT_MAP.outfit_inferno_armor.image,
+    heroImage: WEAPON_SKIN_MAP.m4a1_crimson_flame.image,
     milestones: [
-      { pulls: 30, rewardId: 'akm_inferno', labelAr: 'AKM الجحيم' },
-      { pulls: 60, rewardId: 'm4a1_crimson_flame', labelAr: 'M4A1 القرمزي' },
-      { pulls: 100, rewardId: 'outfit_inferno_armor', labelAr: 'بدلة الحمم' },
+      { pulls: 30, rewardId: 'm4a1_phoenix', labelAr: 'M4A1 العنقاء' },
+      { pulls: 60, rewardId: 'akm_inferno', labelAr: 'AKM الجحيم' },
+      { pulls: 100, rewardId: 'm4a1_crimson_flame', labelAr: 'M4A1 القرمزي' },
     ],
     rewards: [
-      outfitReward('outfit_inferno_armor', 0.7),
-      weaponReward('m4a1_crimson_flame', 0.7),
-      weaponReward('akm_inferno', 0.8),
+      weaponReward('m4a1_crimson_flame', 0.8),
+      weaponReward('akm_inferno', 0.9),
       weaponReward('m4a1_phoenix', 1.2),
       backpackReward('backpack_fire_ice', 1.4),
       weaponReward('glock17_rex', 6),
-      weaponReward('m4a1_sakura', 6),
-      outfitReward('outfit_olive_specops', 12),
+      weaponReward('m4a1_sakura', 6.5),
+      backpackReward('backpack_camo', 12),
       currencyReward('uc', 120, 4, 'rare'),
       currencyReward('uc', 40, 11, 'rare'),
       currencyReward('coins', 900, 14, 'uncommon'),
@@ -172,28 +154,27 @@ export const CRATES: CrateDef[] = [
     id: 'crate_frost_storm',
     nameAr: 'صندوق الصقيع والبرق',
     nameEn: 'FROST & STORM CRATE',
-    subtitleAr: 'بدلة الصقيع + M4A1 الجليدي و MP5 برق العاصفة',
+    subtitleAr: 'M4A1 الجليدي + MP5 برق العاصفة وخوذة الصقيع',
     accentColor: '#38bdf8',
     bgGradient: 'linear-gradient(145deg, rgba(14,116,144,0.68) 0%, rgba(12,35,58,0.92) 55%, rgba(10,16,26,0.98) 100%)',
     singleCost: 60,
     tenCost: 540,
     currency: 'uc',
-    heroImage: CHARACTER_OUTFIT_MAP.outfit_frost_armor.image,
+    heroImage: WEAPON_SKIN_MAP.m4a1_glacier.image,
     milestones: [
       { pulls: 30, rewardId: 'mp5_lightning', labelAr: 'MP5 برق العاصفة' },
-      { pulls: 60, rewardId: 'm4a1_glacier', labelAr: 'M4A1 الجليد' },
-      { pulls: 100, rewardId: 'outfit_frost_armor', labelAr: 'بدلة الصقيع' },
+      { pulls: 60, rewardId: 'helmet_ice', labelAr: 'خوذة الصقيع' },
+      { pulls: 100, rewardId: 'm4a1_glacier', labelAr: 'M4A1 الجليد' },
     ],
     rewards: [
-      outfitReward('outfit_frost_armor', 0.7),
-      weaponReward('m4a1_glacier', 0.7),
-      weaponReward('m4a1_triblade', 0.6),
-      weaponReward('mp5_lightning', 0.9),
-      helmetReward('helmet_ice', 1.3),
-      weaponReward('glock17_dragon', 2.4),
+      weaponReward('m4a1_glacier', 0.8),
+      weaponReward('m4a1_triblade', 0.7),
+      weaponReward('mp5_lightning', 1.0),
+      helmetReward('helmet_ice', 1.4),
+      weaponReward('glock17_dragon', 2.5),
       helmetReward('helmet_white', 12),
       backpackReward('backpack_white', 12),
-      currencyReward('uc', 120, 4, 'rare'),
+      currencyReward('uc', 120, 4.2, 'rare'),
       currencyReward('uc', 40, 10, 'rare'),
       currencyReward('coins', 900, 14, 'uncommon'),
       currencyReward('coins', 350, 41.4, 'common'),
@@ -203,62 +184,59 @@ export const CRATES: CrateDef[] = [
     id: 'crate_scarecrow_tactical',
     nameAr: 'صندوق الفزّاعة والتمويه',
     nameEn: 'SCARECROW & OPS CRATE',
-    subtitleAr: 'بدلة الفزّاعة + مسدس الفزّاعة وطقم التمويه',
+    subtitleAr: 'مسدس الفزّاعة + تنين اليشم وأفعى السم والتمويه',
     accentColor: '#22d3ee',
     bgGradient: 'linear-gradient(145deg, rgba(17,94,89,0.68) 0%, rgba(28,25,23,0.92) 55%, rgba(12,12,14,0.98) 100%)',
     singleCost: 55,
     tenCost: 495,
     currency: 'uc',
-    heroImage: CHARACTER_OUTFIT_MAP.outfit_scarecrow.image,
+    heroImage: HELMET_SKIN_MAP.helmet_camo.image,
     milestones: [
       { pulls: 30, rewardId: 'glock17_scarecrow', labelAr: 'مسدس الفزّاعة' },
       { pulls: 60, rewardId: 'm870_viper', labelAr: 'M870 أفعى السم' },
-      { pulls: 100, rewardId: 'outfit_scarecrow', labelAr: 'بدلة الفزّاعة' },
+      { pulls: 100, rewardId: 'm4a1_dragon', labelAr: 'M4A1 تنين اليشم' },
     ],
     rewards: [
-      outfitReward('outfit_scarecrow', 0.8),
-      weaponReward('m870_viper', 1.1),
       weaponReward('m4a1_dragon', 1.0),
+      weaponReward('m870_viper', 1.2),
       weaponReward('glock17_scarecrow', 5.5),
-      outfitReward('outfit_woodland_camo', 5.5),
-      helmetReward('helmet_camo', 6.5),
-      backpackReward('backpack_camo', 6.5),
-      outfitReward('outfit_olive_specops', 11),
-      currencyReward('uc', 100, 4.5, 'rare'),
-      currencyReward('uc', 35, 11, 'rare'),
-      currencyReward('coins', 800, 14.6, 'uncommon'),
-      currencyReward('coins', 300, 32, 'common'),
+      helmetReward('helmet_camo', 8.5),
+      backpackReward('backpack_camo', 8.5),
+      weaponReward('mp5_dragon', 9.0),
+      currencyReward('uc', 100, 5.0, 'rare'),
+      currencyReward('uc', 35, 11.3, 'rare'),
+      currencyReward('coins', 800, 16, 'uncommon'),
+      currencyReward('coins', 300, 34, 'common'),
     ],
   },
   {
     id: 'crate_cosmic_royal',
     nameAr: 'صندوق الكون والملوك',
     nameEn: 'COSMIC & ROYAL CRATE',
-    subtitleAr: 'الثقب الكوني + ملك الأوراق + أسلحة الوردة والسايبر',
+    subtitleAr: 'AWM السايبر والساكورا + M870 الوردة والرشاش اللؤلؤي',
     accentColor: '#a855f7',
     bgGradient: 'linear-gradient(145deg, rgba(107,33,168,0.72) 0%, rgba(30,27,75,0.92) 55%, rgba(10,10,20,0.98) 100%)',
     singleCost: 65,
     tenCost: 585,
     currency: 'uc',
-    heroImage: CHARACTER_OUTFIT_MAP.outfit_cosmic_void.image,
+    heroImage: WEAPON_SKIN_MAP.awm_cyber.image,
     milestones: [
       { pulls: 30, rewardId: 'm870_rose', labelAr: 'M870 الوردة' },
-      { pulls: 60, rewardId: 'outfit_royal_cardmaster', labelAr: 'ملك الأوراق' },
-      { pulls: 100, rewardId: 'outfit_cosmic_void', labelAr: 'الثقب الكوني' },
+      { pulls: 60, rewardId: 'awm_sakura', labelAr: 'AWM الساكورا' },
+      { pulls: 100, rewardId: 'awm_cyber', labelAr: 'AWM السايبر' },
     ],
     rewards: [
-      outfitReward('outfit_cosmic_void', 0.65),
-      outfitReward('outfit_royal_cardmaster', 0.75),
-      outfitReward('outfit_iron_knight', 0.9),
-      weaponReward('awm_cyber', 0.9),
-      weaponReward('awm_sakura', 1.0),
-      outfitReward('outfit_ivory_tuxedo', 4.8),
-      weaponReward('m870_rose', 6.0),
-      weaponReward('mp5_pearl', 6.0),
-      currencyReward('uc', 150, 3.5, 'rare'),
+      weaponReward('awm_cyber', 1.1),
+      weaponReward('awm_sakura', 1.2),
+      backpackReward('backpack_fire_ice', 1.4),
+      helmetReward('helmet_ice', 1.5),
+      weaponReward('m870_rose', 6.5),
+      weaponReward('mp5_pearl', 6.5),
+      weaponReward('m4a1_sakura', 6.8),
+      currencyReward('uc', 150, 4.0, 'rare'),
       currencyReward('uc', 45, 10, 'rare'),
-      currencyReward('coins', 1000, 14.5, 'uncommon'),
-      currencyReward('coins', 400, 51, 'common'),
+      currencyReward('coins', 1000, 15, 'uncommon'),
+      currencyReward('coins', 400, 46, 'common'),
     ],
   },
 ];
@@ -419,13 +397,12 @@ export const AKITO_PASS_LEVELS: PassLevelRow[] = Array.from({ length: 50 }, (_, 
   if (lv === 1) {
     premium = {
       level: lv,
-      kind: 'outfit',
-      itemId: 'outfit_olive_specops',
-      labelAr: 'العمليات الزيتونية',
+      kind: 'helmet_skin',
+      itemId: 'helmet_camo',
+      labelAr: 'خوذة التمويه التكتيكي',
       amount: 1,
-      image: CHARACTER_OUTFIT_MAP.outfit_olive_specops.image,
+      image: HELMET_SKIN_MAP.helmet_camo.image,
       rarity: 'rare',
-      character: 'Tariq',
     };
   } else if (lv === 15) {
     premium = {
@@ -441,13 +418,13 @@ export const AKITO_PASS_LEVELS: PassLevelRow[] = Array.from({ length: 50 }, (_, 
   } else if (lv === 30) {
     premium = {
       level: lv,
-      kind: 'outfit',
-      itemId: 'outfit_ivory_tuxedo',
-      labelAr: 'بدلة السهرة العاجية',
+      kind: 'weapon_skin',
+      itemId: 'm4a1_dragon',
+      labelAr: 'M4A1 تنين اليشم',
       amount: 1,
-      image: CHARACTER_OUTFIT_MAP.outfit_ivory_tuxedo.image,
-      rarity: 'epic',
-      character: 'Rashed',
+      image: WEAPON_SKIN_MAP.m4a1_dragon.image,
+      rarity: 'legendary',
+      weaponId: 'm4a1',
     };
   } else if (lv === 40) {
     premium = {
@@ -463,13 +440,13 @@ export const AKITO_PASS_LEVELS: PassLevelRow[] = Array.from({ length: 50 }, (_, 
   } else if (lv === 50) {
     premium = {
       level: lv,
-      kind: 'outfit',
-      itemId: 'outfit_akito_tactical',
-      labelAr: 'بدلة AKITO التكتيكية',
+      kind: 'weapon_skin',
+      itemId: 'awm_cyber',
+      labelAr: 'AWM السايبر الأسطوري',
       amount: 1,
-      image: CHARACTER_OUTFIT_MAP.outfit_akito_tactical.image,
+      image: WEAPON_SKIN_MAP.awm_cyber.image,
       rarity: 'legendary',
-      character: 'Karim',
+      weaponId: 'awm',
     };
   }
 
@@ -591,7 +568,7 @@ export const RANK_TIERS: RankTierDef[] = [
     bgGradient: 'linear-gradient(135deg,#b45309,#451a03)',
     emblemLabel: 'C',
     seasonRewards: [
-      { id: 'rank_conq_outfit', labelAr: 'معطف ملك الأوراق', kind: 'outfit', amount: 1, itemId: 'outfit_royal_cardmaster', image: CHARACTER_OUTFIT_MAP.outfit_royal_cardmaster.image, rarity: 'legendary' },
+      { id: 'rank_conq_bp', labelAr: 'حقيبة الجليد والنار', kind: 'backpack_skin', amount: 1, itemId: 'backpack_fire_ice', image: BACKPACK_SKIN_MAP.backpack_fire_ice.image, rarity: 'legendary' },
       { id: 'rank_conq_coins', labelAr: '6,000 عملة ذهبية', kind: 'coins', amount: 6000, image: COIN_ICON, rarity: 'legendary' },
     ],
     finalRewards: [

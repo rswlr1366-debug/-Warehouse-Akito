@@ -6,6 +6,7 @@ import {
   RARITIES,
   SCOPES,
   WEAPONS,
+  type GameSettings,
   type InventoryState,
   type KillFeedItem,
   type RoomState,
@@ -34,6 +35,8 @@ interface GameHUDProps {
   muted: boolean;
   crosshairColor?: string;
   crosshairStyle?: 'cross' | 'open' | 'circle' | 'dot';
+  mobileButtons?: GameSettings['mobileButtons'];
+  waypoint?: { x: number; z: number } | null;
   onToggleMute: () => void;
   onPickup: () => void;
   onPickupById: (lootId: string) => void;
@@ -43,6 +46,7 @@ interface GameHUDProps {
   onUseHeal: () => void;
   onToggleCamera: () => void;
   onOpenInventory: () => void;
+  onOpenMap?: () => void;
   onOpenSettings: () => void;
   onLeaveMatch: () => void;
   onRequestLock: () => void;
@@ -79,6 +83,8 @@ export function GameHUD({
   muted,
   crosshairColor = '#ffffff',
   crosshairStyle = 'cross',
+  mobileButtons,
+  waypoint = null,
   onToggleMute,
   onPickup,
   onPickupById,
@@ -88,6 +94,7 @@ export function GameHUD({
   onUseHeal,
   onToggleCamera,
   onOpenInventory,
+  onOpenMap,
   onOpenSettings,
   onLeaveMatch,
   onRequestLock,
@@ -102,6 +109,13 @@ export function GameHUD({
   const secs = String((room?.timeRemaining ?? 0) % 60).padStart(2, '0');
 
   const heading = ((Math.round((-hud.playerPos.yaw * 180) / Math.PI) % 360) + 360) % 360;
+  const yawDeg = (-hud.playerPos.yaw * 180) / Math.PI;
+  const waypointDeg = waypoint
+    ? ((Math.atan2(waypoint.x - hud.playerPos.x, -(waypoint.z - hud.playerPos.z)) * 180) / Math.PI + 360) % 360
+    : null;
+
+  const minimapCfg = mobileButtons?.minimap ?? { scale: 1, opacity: 1, offsetX: 0, offsetY: 0 };
+  const weaponCfg = mobileButtons?.weaponSlot ?? { scale: 1, opacity: 1, offsetX: 0, offsetY: 0 };
 
   const players = room?.players ?? [];
   const aliveCount = players.filter((p) => p.alive).length;
@@ -363,6 +377,22 @@ export function GameHUD({
                 </span>
               );
             })}
+            {waypointDeg !== null && (() => {
+              let diff = waypointDeg - heading;
+              if (diff > 180) diff -= 360;
+              if (diff < -180) diff += 360;
+              if (Math.abs(diff) > 75) return null;
+              const leftPct = 50 + (diff / 75) * 48;
+              return (
+                <span
+                  className="absolute top-0.5 -translate-x-1/2 flex flex-col items-center"
+                  style={{ left: `${leftPct}%` }}
+                  aria-label="علامة الخريطة"
+                >
+                  <span className="h-2 w-2 rotate-45 bg-amber-400 border border-slate-950" />
+                </span>
+              );
+            })()}
           </div>
         </div>
 
@@ -447,9 +477,24 @@ export function GameHUD({
           </button>
         </div>
 
-        {/* Minimap */}
-        <div className="relative h-18 w-18 sm:h-24 sm:w-24 md:h-28 md:w-28 rounded-sm border border-white/30 bg-[#101816]/85 overflow-hidden">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,197,94,0.12),rgba(10,14,18,0.85))]" />
+        {/* Interactive Minimap (click or press M for Tactical Map) */}
+        <button
+          type="button"
+          data-ui="true"
+          onClick={(e) => {
+            e.stopPropagation();
+            document.exitPointerLock?.();
+            onOpenMap?.();
+          }}
+          title="فتح الخريطة التكتيكية [M]"
+          aria-label="فتح الخريطة"
+          className="pointer-events-auto relative h-18 w-18 sm:h-24 sm:w-24 md:h-28 md:w-28 rounded-sm border border-white/30 hover:border-amber-400/80 bg-[#101816]/85 overflow-hidden cursor-pointer touch-manipulation"
+          style={{
+            transform: `translate(${minimapCfg.offsetX}px, ${minimapCfg.offsetY}px) scale(${minimapCfg.scale})`,
+            opacity: minimapCfg.opacity,
+          }}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(34,197,94,0.14),rgba(10,14,18,0.88))]" />
           <div className="absolute inset-x-0 top-1/2 h-[1px] bg-white/10" />
           <div className="absolute inset-y-0 left-1/2 w-[1px] bg-white/10" />
           {hud.lootDots.slice(0, 18).map((d, i) => (
@@ -463,6 +508,15 @@ export function GameHUD({
               }}
             />
           ))}
+          {waypoint && (
+            <span
+              className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-amber-400 border border-slate-950 shadow-[0_0_6px_rgba(250,204,21,0.9)]"
+              style={{
+                left: `${((waypoint.x + MAP_HALF_W) / (MAP_HALF_W * 2)) * 100}%`,
+                top: `${((waypoint.z + MAP_HALF_D) / (MAP_HALF_D * 2)) * 100}%`,
+              }}
+            />
+          )}
           {hud.otherPlayers.map((op) =>
             op.alive ? (
               <span
@@ -478,16 +532,26 @@ export function GameHUD({
             ) : null,
           )}
           <span
-            className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400 border border-slate-950"
+            className="absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center"
             style={{
               left: `${((hud.playerPos.x + MAP_HALF_W) / (MAP_HALF_W * 2)) * 100}%`,
               top: `${((hud.playerPos.z + MAP_HALF_D) / (MAP_HALF_D * 2)) * 100}%`,
+              transform: `translate(-50%, -50%) rotate(${yawDeg}deg)`,
             }}
-          />
-          <div className="absolute bottom-0.5 right-1 font-mono-num text-[8px] sm:text-[9px] text-amber-300/90">
+          >
+            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none">
+              <polygon points="8,1 13,13 8,10 3,13" fill="#facc15" stroke="#0f172a" strokeWidth="1.4" />
+            </svg>
+          </span>
+          {!isMobileMode && (
+            <span className="absolute top-0.5 left-1 font-mono-num text-[8px] font-bold text-white/65">
+              M
+            </span>
+          )}
+          <span className="absolute bottom-0.5 right-1 font-mono-num text-[8px] sm:text-[9px] text-amber-300/90">
             {room?.code ?? ''}
-          </div>
-        </div>
+          </span>
+        </button>
       </div>
 
       {/* Reload / Heal Progress Bar */}
@@ -598,6 +662,13 @@ export function GameHUD({
         className="fixed left-1/2 -translate-x-1/2 flex flex-col items-center gap-1"
         style={{ bottom: 'max(6px, env(safe-area-inset-bottom, 0px))' }}
       >
+        <div
+          className="flex flex-col items-center gap-1"
+          style={{
+            transform: `translate(${weaponCfg.offsetX}px, ${weaponCfg.offsetY}px) scale(${weaponCfg.scale})`,
+            opacity: weaponCfg.opacity,
+          }}
+        >
         <div className="pointer-events-auto flex items-stretch gap-1" data-ui="true">
           {/* Active Weapon Card */}
           <button
@@ -716,6 +787,7 @@ export function GameHUD({
               {Math.round(hp)}HP · {Math.round(armor)}AR {!isMobileMode ? `· ${HEALS.medkit.name.slice(0, 3)}` : ''}
             </span>
           </div>
+        </div>
         </div>
       </div>
 

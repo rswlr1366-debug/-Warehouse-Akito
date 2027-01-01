@@ -53,7 +53,7 @@ export function MobileControls({
   const lookTouch = useRef<{ id: number; x: number; y: number } | null>(null);
 
   const btnTransform = (key: keyof GameSettings['mobileButtons']) => {
-    const cfg = settings.mobileButtons[key];
+    const cfg = settings.mobileButtons[key] ?? { scale: 1, opacity: 0.85, offsetX: 0, offsetY: 0 };
     return {
       transform: `translate(${cfg.offsetX}px, ${cfg.offsetY}px) scale(${cfg.scale})`,
       opacity: cfg.opacity,
@@ -163,7 +163,7 @@ export function MobileControls({
         onMouseDown={() => onFire(true)}
         onMouseUp={() => onFire(false)}
         style={{
-          ...btnTransform('fire'),
+          ...btnTransform('fireLeft'),
           left: `calc(${safeL} + 4px)`,
           bottom: `calc(${safeB} + clamp(128px, 34vh, 164px))`,
           width: fireLeft,
@@ -183,6 +183,7 @@ export function MobileControls({
         onTouchEnd={handleJoyEnd}
         onTouchCancel={handleJoyEnd}
         style={{
+          ...btnTransform('joystick'),
           left: `calc(${safeL} + 10px)`,
           bottom: `calc(${safeB} + clamp(44px, 12vh, 54px))`,
           width: joySize,
@@ -206,7 +207,7 @@ export function MobileControls({
       >
         <button
           onClick={onOpenInventory}
-          style={{ width: smallSize, height: smallSize }}
+          style={{ ...btnTransform('bag'), width: smallSize, height: smallSize }}
           className={circleBase}
           aria-label="الحقيبة"
         >

@@ -8,7 +8,7 @@ import {
   AKITO_PASS_XP_PER_LEVEL,
   type PassRewardDef,
 } from '../shared/cratesAndPass.ts';
-import { CHARACTER_OUTFIT_MAP } from '../shared/characterSkins.ts';
+import { WEAPON_SKIN_MAP } from '../shared/weaponSkins.ts';
 import { GameConfirmDialog } from './GameConfirmDialog.tsx';
 import { CoinBadgeIcon, UcBadgeIcon } from './TacticalIcons.tsx';
 
@@ -51,7 +51,7 @@ export function AkitoPassPanel({
   const xpInLevel = currentLevel >= 50 ? AKITO_PASS_XP_PER_LEVEL : passXp % AKITO_PASS_XP_PER_LEVEL;
   const xpPct = Math.min(100, Math.round((xpInLevel / AKITO_PASS_XP_PER_LEVEL) * 100));
 
-  const featuredOutfit = CHARACTER_OUTFIT_MAP.outfit_akito_tactical;
+  const featuredReward = WEAPON_SKIN_MAP.awm_cyber;
 
   const claimableCount = AKITO_PASS_LEVELS.reduce((acc, row) => {
     if (row.level > currentLevel) return acc;
@@ -317,7 +317,7 @@ export function AkitoPassPanel({
           </div>
         </div>
 
-        {/* Right Featured Lv.50 Card (outfit_akito_tactical) */}
+        {/* Right Featured Lv.50 Card (AWM Cyber) */}
         <div className="hidden sm:flex flex-col justify-between w-[210px] lg:w-[250px] shrink-0 border-2 border-amber-400/80 bg-gradient-to-b from-blue-950/90 via-[#0d1936] to-[#1a1306] p-3 shadow-[0_0_32px_rgba(245,158,11,0.28)]">
           <div className="flex items-center justify-between text-[10px] font-black text-amber-300">
             <span className="flex items-center gap-1">
@@ -329,15 +329,15 @@ export function AkitoPassPanel({
 
           <div className="flex-1 min-h-0 flex items-center justify-center py-2">
             <img
-              src={featuredOutfit.image}
-              alt={featuredOutfit.nameAr}
+              src={featuredReward.image}
+              alt={featuredReward.nameAr}
               referrerPolicy="no-referrer"
               className="max-h-full max-w-full object-contain drop-shadow-[0_0_24px_rgba(59,130,246,0.55)]"
             />
           </div>
 
           <div className="text-center border-t border-white/15 pt-2" dir="rtl">
-            <div className="text-sm font-extrabold text-white">{featuredOutfit.nameAr}</div>
+            <div className="text-sm font-extrabold text-white">{featuredReward.nameAr}</div>
             <div className="text-[10px] text-sky-200/85 mt-0.5">الجائزة الكبرى للتذكرة المميزة</div>
           </div>
         </div>

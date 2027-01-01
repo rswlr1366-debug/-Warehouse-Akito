@@ -305,26 +305,29 @@ export function attachSoldierGltf(
         // Stop walking/running animation completely when prone
         mixer.timeScale = 0;
 
+        // Tilt head slightly upward so soldier faces forward while lying prone
+        if (headBone) headBone.rotation.set(-0.38, 0, 0);
+
         if (opts.moving) {
-          // Dynamic belly crawl kinematics: alternating arm reach & leg kicks
-          const crawlCycle = Math.sin(opts.time * 7.5);
-          const crawlPhaseLeg = Math.cos(opts.time * 7.5);
+          // Dynamic belly crawl kinematics: alternating arm reach & leg kicks with elbows clear of floor
+          const crawlCycle = Math.sin(opts.time * 7.2);
+          const crawlPhaseLeg = Math.cos(opts.time * 7.2);
 
-          if (rightArm) rightArm.rotation.set(0.86 + crawlCycle * 0.28, -2.64, -0.64);
-          if (rightForeArm) rightForeArm.rotation.set(-1.5 + Math.max(0, crawlCycle * 0.24), 0, 0);
-          if (leftArm) leftArm.rotation.set(-1.14 - crawlCycle * 0.28, 1.86, -0.64);
-          if (leftForeArm) leftForeArm.rotation.set(0.6 + Math.max(0, -crawlCycle * 0.24), 0, 0);
+          if (rightArm) rightArm.rotation.set(1.02 + crawlCycle * 0.24, -2.64, -0.52);
+          if (rightForeArm) rightForeArm.rotation.set(-1.38 + Math.max(0, crawlCycle * 0.22), 0, 0);
+          if (leftArm) leftArm.rotation.set(-0.98 - crawlCycle * 0.24, 1.86, -0.52);
+          if (leftForeArm) leftForeArm.rotation.set(0.55 + Math.max(0, -crawlCycle * 0.22), 0, 0);
 
-          if (rightUpLeg) rightUpLeg.rotation.x = crawlPhaseLeg * 0.32;
-          if (rightLeg) rightLeg.rotation.x = Math.max(0, crawlPhaseLeg * 0.45);
-          if (leftUpLeg) leftUpLeg.rotation.x = -crawlPhaseLeg * 0.32;
-          if (leftLeg) leftLeg.rotation.x = Math.max(0, -crawlPhaseLeg * 0.45);
+          if (rightUpLeg) rightUpLeg.rotation.x = crawlPhaseLeg * 0.26;
+          if (rightLeg) rightLeg.rotation.x = Math.max(0, crawlPhaseLeg * 0.36);
+          if (leftUpLeg) leftUpLeg.rotation.x = -crawlPhaseLeg * 0.26;
+          if (leftLeg) leftLeg.rotation.x = Math.max(0, -crawlPhaseLeg * 0.36);
         } else {
-          // Stationary prone: flat, motionless on stomach with weapon held steady forward
-          if (rightArm) rightArm.rotation.set(0.86, -2.64, -0.64);
-          if (rightForeArm) rightForeArm.rotation.set(-1.5, 0, 0);
-          if (leftArm) leftArm.rotation.set(-1.14, 1.86, -0.64);
-          if (leftForeArm) leftForeArm.rotation.set(0.6, 0, 0);
+          // Stationary prone: resting on forearms above ground with weapon held forward
+          if (rightArm) rightArm.rotation.set(1.02, -2.64, -0.52);
+          if (rightForeArm) rightForeArm.rotation.set(-1.38, 0, 0);
+          if (leftArm) leftArm.rotation.set(-0.98, 1.86, -0.52);
+          if (leftForeArm) leftForeArm.rotation.set(0.55, 0, 0);
 
           if (rightUpLeg) rightUpLeg.rotation.x = 0;
           if (rightLeg) rightLeg.rotation.x = 0;
@@ -332,6 +335,7 @@ export function attachSoldierGltf(
           if (leftLeg) leftLeg.rotation.x = 0;
         }
       } else {
+        if (headBone) headBone.rotation.set(0, 0, 0);
         // Standing or crouching: locomotion clips drive legs naturally
         mixer.timeScale = opts.moving ? (opts.sprinting ? 1.15 : 1.0) : 1.0;
 

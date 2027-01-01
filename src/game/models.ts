@@ -1037,13 +1037,16 @@ export function buildRealisticBackpackMesh(level: GearLevel, skinId?: string | n
     packRoot.add(strap);
   });
 
-  // Side utility pouches (left & right)
-  const sideGeo = new THREE.BoxGeometry(0.045, 0.2, 0.095);
+  // Contoured side compression rolls so pack has a soft organic rucksack silhouette
+  const sideGeo = new THREE.CylinderGeometry(0.036, 0.042, 0.22, 12);
   const sideL = new THREE.Mesh(sideGeo, bodyMat);
-  sideL.position.set(-0.155, -0.04, -0.01);
+  sideL.position.set(-0.148, -0.03, -0.015);
   const sideR = new THREE.Mesh(sideGeo, bodyMat);
-  sideR.position.set(0.155, -0.04, -0.01);
-  packRoot.add(sideL, sideR);
+  sideR.position.set(0.148, -0.03, -0.015);
+  const topRoll = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.27, 12), trimMat);
+  topRoll.rotation.z = Math.PI / 2;
+  topRoll.position.set(0, 0.195, -0.02);
+  packRoot.add(sideL, sideR, topRoll);
 
   // Outer textured artwork plane quad if skin provides one
   if (pal.frontTextureUrl) {
@@ -1085,6 +1088,120 @@ export function buildRealisticBackpackMesh(level: GearLevel, skinId?: string | n
     );
     iceGlow.position.set(0.14, 0, -0.01);
     packRoot.add(fireGlow, iceGlow);
+  }
+
+  return g;
+}
+
+export function buildRealisticArmorMesh(level: GearLevel, rarityHex?: number): THREE.Group {
+  const g = new THREE.Group();
+  if (level === 0) {
+    g.visible = false;
+    return g;
+  }
+
+  const baseColor = level === 3 ? 0x1e242c : level === 2 ? 0x263445 : 0x3d4a35;
+  const plateColor = level === 3 ? 0x11161d : level === 2 ? 0x1b2634 : 0x2e3927;
+  const trimColor = rarityHex ?? (level === 3 ? 0xd97706 : level === 2 ? 0x3b82f6 : 0x6b7280);
+
+  const fabricMat = new THREE.MeshStandardMaterial({
+    color: baseColor,
+    roughness: 0.72,
+    metalness: 0.18,
+  });
+  const plateMat = new THREE.MeshStandardMaterial({
+    color: plateColor,
+    roughness: 0.42,
+    metalness: 0.55,
+  });
+  const strapMat = new THREE.MeshStandardMaterial({
+    color: 0x16191e,
+    roughness: 0.78,
+    metalness: 0.16,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: trimColor,
+    roughness: 0.38,
+    metalness: 0.45,
+  });
+
+  // Tapered ballistic SAPI plate profile (anatomical swimmer-cut chest armor)
+  const plateShape = new THREE.Shape();
+  plateShape.moveTo(-0.14, -0.17);
+  plateShape.lineTo(0.14, -0.17);
+  plateShape.lineTo(0.16, 0.04);
+  plateShape.lineTo(0.1, 0.16);
+  plateShape.lineTo(0.055, 0.16);
+  plateShape.quadraticCurveTo(0, 0.115, -0.055, 0.16);
+  plateShape.lineTo(-0.1, 0.16);
+  plateShape.lineTo(-0.16, 0.04);
+  plateShape.closePath();
+
+  const plateGeo = new THREE.ExtrudeGeometry(plateShape, {
+    depth: 0.045,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.012,
+    bevelSegments: 2,
+  });
+  plateGeo.center();
+
+  const frontPlate = new THREE.Mesh(plateGeo, plateMat);
+  frontPlate.position.set(0, 0, 0.055);
+  frontPlate.castShadow = true;
+  const backPlate = new THREE.Mesh(plateGeo, fabricMat);
+  backPlate.position.set(0, 0.005, -0.055);
+  backPlate.castShadow = true;
+  g.add(frontPlate, backPlate);
+
+  // Curved shoulder straps & ballistic collar yoke
+  const strapGeo = new THREE.CylinderGeometry(0.032, 0.036, 0.17, 10);
+  const strapL = new THREE.Mesh(strapGeo, strapMat);
+  strapL.rotation.x = Math.PI / 2;
+  strapL.position.set(-0.088, 0.158, 0);
+  const strapR = new THREE.Mesh(strapGeo, strapMat);
+  strapR.rotation.x = Math.PI / 2;
+  strapR.position.set(0.088, 0.158, 0);
+  g.add(strapL, strapR);
+
+  // Side cummerbund harness wraps
+  const cummGeo = new THREE.CylinderGeometry(0.052, 0.052, 0.12, 12, 1, false, -Math.PI * 0.45, Math.PI * 0.9);
+  const cummL = new THREE.Mesh(cummGeo, fabricMat);
+  cummL.rotation.y = -Math.PI / 2;
+  cummL.position.set(-0.138, -0.075, 0);
+  const cummR = new THREE.Mesh(cummGeo, fabricMat);
+  cummR.rotation.y = Math.PI / 2;
+  cummR.position.set(0.138, -0.075, 0);
+  g.add(cummL, cummR);
+
+  // 3 front rifle magazine pouches along waist
+  [-0.082, 0, 0.082].forEach((ox) => {
+    const pouch = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.11, 8), fabricMat);
+    pouch.scale.set(1.0, 1.0, 0.72);
+    pouch.position.set(ox, -0.085, 0.092);
+    const flap = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.028, 0.025, 8), strapMat);
+    flap.scale.set(1.0, 1.0, 0.75);
+    flap.position.set(ox, -0.03, 0.094);
+    g.add(pouch, flap);
+  });
+
+  // Heavy Lv.2 / Lv.3 chest trim bar & reinforced shoulder pauldrons
+  const chestStrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.016), trimMat);
+  chestStrip.position.set(0, 0.055, 0.088);
+  g.add(chestStrip);
+
+  if (level >= 2) {
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.018, 8, 16, Math.PI * 1.25), fabricMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.rotation.z = -Math.PI * 0.625;
+    collar.position.set(0, 0.168, -0.01);
+    g.add(collar);
+  }
+  if (level === 3) {
+    const groinguard = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.09, 10), plateMat);
+    groinguard.scale.set(1.15, 1, 0.35);
+    groinguard.position.set(0, -0.19, 0.062);
+    g.add(groinguard);
   }
 
   return g;
@@ -1230,9 +1347,10 @@ export function buildCharacterModel(characterId: CharacterId, _outfit: OutfitCol
   };
 
   const syncShowcaseVisibility = () => {
-    const showMatchSoldier = !showcaseEnabled || showcaseBackView;
-    portraitGroup.visible = !showMatchSoldier;
-    bodyPivot.visible = showMatchSoldier;
+    // Always display real 3D Soldier.glb holding only equipped weapon in Lobby & Showcase
+    portraitGroup.visible = false;
+    bodyPivot.visible = true;
+    backWeaponMount.visible = !showcaseEnabled;
   };
 
   // Back secondary weapon mount attached to bodyPivot
@@ -1379,10 +1497,10 @@ export function buildCharacterModel(characterId: CharacterId, _outfit: OutfitCol
       bodyHitbox.position.y = THREE.MathUtils.damp(bodyHitbox.position.y, 0.88, 12, dt);
       bodyHitbox.scale.y = THREE.MathUtils.damp(bodyHitbox.scale.y, 1, 12, dt);
     } else if (isProne) {
-      hitboxGroup.rotation.x = THREE.MathUtils.damp(hitboxGroup.rotation.x, 1.48, 11, dt);
-      hitboxGroup.position.y = THREE.MathUtils.damp(hitboxGroup.position.y, 0.12, 11, dt);
+      hitboxGroup.rotation.x = THREE.MathUtils.damp(hitboxGroup.rotation.x, 1.40, 11, dt);
+      hitboxGroup.position.y = THREE.MathUtils.damp(hitboxGroup.position.y, 0.21, 11, dt);
       headHitbox.position.y = THREE.MathUtils.damp(headHitbox.position.y, 1.56, 11, dt);
-      bodyHitbox.position.y = THREE.MathUtils.damp(bodyHitbox.position.y, 0.82, 11, dt);
+      bodyHitbox.position.y = THREE.MathUtils.damp(bodyHitbox.position.y, 0.84, 11, dt);
       bodyHitbox.scale.y = THREE.MathUtils.damp(bodyHitbox.scale.y, 0.94, 11, dt);
     } else if (isCrouch) {
       hitboxGroup.rotation.x = THREE.MathUtils.damp(hitboxGroup.rotation.x, 0.14, 11, dt);
@@ -1398,19 +1516,7 @@ export function buildCharacterModel(characterId: CharacterId, _outfit: OutfitCol
       bodyHitbox.scale.y = THREE.MathUtils.damp(bodyHitbox.scale.y, 1, 12, dt);
     }
 
-    if (portraitGroup.visible) {
-      // Lobby / Shop / Dressing Room showcase
-      const breath = Math.sin(time * 2.0) * 0.012;
-      portraitGroup.rotation.set(0, 0, 0);
-      portraitGroup.scale.set(1 + breath * 0.28, 1 + breath, 1);
-      portraitGroup.position.y = Math.max(0, breath * 0.2);
-      showcaseWeaponMount.position.set(0.36, 0.94 + Math.sin(time * 1.8 + 0.7) * 0.016, 0.22);
-      showcaseWeaponMount.rotation.set(0.14, Math.PI * 0.68, -0.28);
-      showcaseWeaponMount.scale.setScalar(0.86);
-      return;
-    }
-
-    // === IN-MATCH REAL GLTFLOADER SOLDIER.GLB ANIMATION & KINEMATICS CONTROLLER ===
+    // === REAL GLTFLOADER SOLDIER.GLB ANIMATION & KINEMATICS CONTROLLER (Both Match & Lobby) ===
     const soldier = soldierHandle.getInstance();
 
     if (!opts.alive) {
@@ -1445,12 +1551,12 @@ export function buildCharacterModel(characterId: CharacterId, _outfit: OutfitCol
       });
     }
 
-    // Posture transforms: prone is 0.03 (flush with ground, zero floating gap), crouch is -0.22, stand is 0
-    const targetRotX = isProne ? 1.48 : isCrouch ? 0.2 : !opts.grounded ? 0.08 : 0;
-    const targetY = isProne ? 0.03 : isCrouch ? -0.22 : 0;
+    // Posture transforms: prone lifted to y=0.21 & pitch=1.40 so body rests ON TOP of floor without clipping
+    const targetRotX = isProne ? 1.40 : isCrouch ? 0.2 : !opts.grounded ? 0.08 : 0;
+    const targetY = isProne ? 0.21 : isCrouch ? -0.22 : 0;
     bodyPivot.rotation.x = THREE.MathUtils.damp(bodyPivot.rotation.x, targetRotX, 11, dt);
     bodyPivot.position.y = THREE.MathUtils.damp(bodyPivot.position.y, targetY, 11, dt);
-    bodyPivot.rotation.z = isProne && opts.moving ? Math.sin(time * 7.5) * 0.04 : 0;
+    bodyPivot.rotation.z = isProne && opts.moving ? Math.sin(time * 7.2) * 0.035 : 0;
   };
 
   // Attach initial weapon, helmet, and backpack (level 1 default on entry)
@@ -1520,20 +1626,24 @@ export function buildLootMesh(item: LootItem): THREE.Group {
     s.scale.setScalar(2.4);
     floatGroup.add(s);
   } else if (item.kind === 'helmet') {
-    const col = item.level === 3 ? 0x1a1f24 : item.level === 2 ? 0x2c3e50 : 0x4b5a3c;
-    const dome = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.38), stdMat(col, 0.35, 0.65));
-    const rim = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.4), stdMat(rColor, 0.3, 0.4));
-    rim.position.y = -0.09;
-    floatGroup.add(dome, rim);
+    const h = buildRealisticHelmetMesh(item.level || 1);
+    h.scale.setScalar(1.55);
+    h.position.y = -0.02;
+    const collar = new THREE.Mesh(
+      new THREE.TorusGeometry(0.15, 0.012, 6, 18),
+      new THREE.MeshBasicMaterial({ color: rColor, transparent: true, opacity: 0.78 }),
+    );
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = -0.1;
+    floatGroup.add(h, collar);
   } else if (item.kind === 'armor') {
-    const vest = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.16), stdMat(0x28323e, 0.45, 0.55));
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.19), stdMat(rColor, 0.4, 0.4));
-    floatGroup.add(vest, plate);
+    const a = buildRealisticArmorMesh(item.level || 1, rColor);
+    a.scale.setScalar(1.12);
+    floatGroup.add(a);
   } else if (item.kind === 'backpack') {
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.2), stdMat(0x3a4035, 0.78, 0.1));
-    const flap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.22), stdMat(rColor, 0.5, 0.25));
-    flap.position.y = 0.17;
-    floatGroup.add(pack, flap);
+    const b = buildRealisticBackpackMesh(item.level || 1);
+    b.scale.setScalar(1.18);
+    floatGroup.add(b);
   } else if (item.kind === 'ammo') {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.24), stdMat(0x4b5a3c, 0.68, 0.35));
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 0.25), stdMat(rColor, 0.45, 0.2));

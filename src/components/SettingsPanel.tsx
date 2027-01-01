@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Check, Copy, LogIn, LogOut, RotateCcw, Save, X } from 'lucide-react';
+import { Check, Copy, LogIn, LogOut, Move, RotateCcw, Save, X } from 'lucide-react';
 import {
   DEFAULT_SETTINGS,
   SCOPES,
   type GameSettings,
   type ScopeId,
 } from '../shared/gameData.ts';
+import { HudLayoutEditor } from './HudLayoutEditor.tsx';
 
 interface SettingsPanelProps {
   settings: GameSettings;
@@ -98,6 +99,7 @@ export function SettingsPanel({
   const [tab, setTab] = useState<TabId>('graphics');
   const [draftName, setDraftName] = useState(playerName);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [hudEditorOpen, setHudEditorOpen] = useState(false);
 
   const chColor = settings.crosshairColor ?? '#ffffff';
   const chStyle: CrosshairStyle = settings.crosshairStyle ?? 'cross';
@@ -110,20 +112,6 @@ export function SettingsPanel({
     onChange({
       ...settings,
       scopeSens: { ...settings.scopeSens, [scopeId]: val },
-    });
-  };
-
-  const updateMobileBtn = (
-    btn: keyof GameSettings['mobileButtons'],
-    field: 'scale' | 'opacity' | 'offsetX' | 'offsetY',
-    val: number,
-  ) => {
-    onChange({
-      ...settings,
-      mobileButtons: {
-        ...settings.mobileButtons,
-        [btn]: { ...settings.mobileButtons[btn], [field]: val },
-      },
     });
   };
 
@@ -574,74 +562,31 @@ export function SettingsPanel({
                   </div>
                 </div>
 
-                {/* Mobile Buttons Customization */}
-                <div className="bg-[#232528] border border-white/10 p-3.5">
-                  <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-white/10">
-                    <span className="text-xs font-extrabold text-white">تخصيص أزرار الهاتف</span>
-                    <button
-                      onClick={() => update('mobileButtons', DEFAULT_SETTINGS.mobileButtons)}
-                      className="text-[11px] font-bold text-amber-300 hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <RotateCcw className="h-3 w-3" /> إعادة ضبط
-                    </button>
+                {/* Interactive HUD Layout Customizer */}
+                <div className="bg-[#232528] border border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-extrabold text-white">تخصيص مخطط الأزرار (HUD Layout)</div>
+                    <div className="text-xs text-slate-400 mt-0.5">
+                      اسحب وحرّك أزرار القتال، عصا الحركة، شريط السلاح، والخريطة المصغرة مع التحكم بالحجم والشفافية.
+                    </div>
                   </div>
-                  <div className="flex flex-col gap-2.5">
-                    {([
-                      ['fire', 'إطلاق النار'],
-                      ['ads', 'المنظار'],
-                      ['jump', 'القفز'],
-                      ['crouch', 'الانحناء'],
-                      ['prone', 'الاستلقاء'],
-                      ['reload', 'التلقيم'],
-                      ['grenade', 'القنبلة'],
-                      ['heal', 'العلاج'],
-                    ] as const).map(([key, label]) => {
-                      const cfg = settings.mobileButtons[key];
-                      return (
-                        <div
-                          key={key}
-                          className="grid grid-cols-4 gap-2 items-center border-b border-white/5 pb-2 text-[11px]"
-                        >
-                          <span className="text-white font-bold">{label}</span>
-                          <label className="flex flex-col">
-                            <span className="text-slate-400 font-mono-num">حجم {Math.round(cfg.scale * 100)}%</span>
-                            <input
-                              type="range"
-                              min={0.7}
-                              max={1.45}
-                              step={0.05}
-                              value={cfg.scale}
-                              onChange={(e) => updateMobileBtn(key, 'scale', Number(e.target.value))}
-                              className="accent-[#2563eb]"
-                            />
-                          </label>
-                          <label className="flex flex-col">
-                            <span className="text-slate-400 font-mono-num">شفافية {Math.round(cfg.opacity * 100)}%</span>
-                            <input
-                              type="range"
-                              min={0.3}
-                              max={1.0}
-                              step={0.05}
-                              value={cfg.opacity}
-                              onChange={(e) => updateMobileBtn(key, 'opacity', Number(e.target.value))}
-                              className="accent-[#2563eb]"
-                            />
-                          </label>
-                          <label className="flex flex-col">
-                            <span className="text-slate-400 font-mono-num">إزاحة {cfg.offsetY}px</span>
-                            <input
-                              type="range"
-                              min={-60}
-                              max={60}
-                              step={4}
-                              value={cfg.offsetY}
-                              onChange={(e) => updateMobileBtn(key, 'offsetY', Number(e.target.value))}
-                              className="accent-[#2563eb]"
-                            />
-                          </label>
-                        </div>
-                      );
-                    })}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => update('mobileButtons', DEFAULT_SETTINGS.mobileButtons)}
+                      className="px-3 py-2 border border-white/20 bg-[#17191d] hover:border-amber-400 text-xs font-bold text-slate-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>إعادة ضبط</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHudEditorOpen(true)}
+                      className="px-4 py-2 bg-gradient-to-b from-[#fae04f] to-[#d99316] hover:brightness-105 text-[#1a1202] text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Move className="h-3.5 w-3.5" />
+                      <span>تخصيص الأزرار</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -764,6 +709,17 @@ export function SettingsPanel({
           </div>
         </div>
       </div>
+
+      {hudEditorOpen && (
+        <HudLayoutEditor
+          initialLayout={settings.mobileButtons}
+          onSave={(nextLayout) => {
+            update('mobileButtons', nextLayout);
+            setHudEditorOpen(false);
+          }}
+          onClose={() => setHudEditorOpen(false)}
+        />
+      )}
     </div>
   );
 }

@@ -76,17 +76,16 @@ export interface CharacterDef {
   skinTone: string;
 }
 
+export const ACTIVE_CHARACTER_IDS: CharacterId[] = ['Tariq'];
+
 export const CHARACTERS: Record<CharacterId, CharacterDef> = {
   Tariq: {
     id: 'Tariq',
-    nameAr: 'طارق — Tariq',
-    roleAr: 'مقاتل ميداني متوازن',
+    nameAr: 'الجندي الافتراضي — Soldier',
+    roleAr: 'الشخصية الافتراضية القابلة للتخصيص',
     skinTone: '#d9b59d',
     presets: [
-      { nameAr: 'فحمي كلاسيكي', colors: { primary: '#3b3d40', secondary: '#2d4668', accent: '#1f2937' } },
-      { nameAr: 'زيتوني تكتيكي', colors: { primary: '#4b5240', secondary: '#1c1f22', accent: '#363b30' } },
-      { nameAr: 'أبيض رياضي', colors: { primary: '#e8eaed', secondary: '#d8dce2', accent: '#1f2328' } },
-      { nameAr: 'فولاذي داكن', colors: { primary: '#575d64', secondary: '#4d3320', accent: '#2c3035' } },
+      { nameAr: 'الزي التكتيكي الافتراضي', colors: { primary: '#3b3d40', secondary: '#2d4668', accent: '#1f2937' } },
     ],
   },
   Rashed: {
@@ -492,6 +491,21 @@ export interface MobileButtonLayout {
   offsetY: number;
 }
 
+export type MobileButtonKey =
+  | 'joystick'
+  | 'fireLeft'
+  | 'fire'
+  | 'ads'
+  | 'jump'
+  | 'crouch'
+  | 'prone'
+  | 'reload'
+  | 'grenade'
+  | 'heal'
+  | 'bag'
+  | 'weaponSlot'
+  | 'minimap';
+
 export interface GameSettings {
   graphicsQuality: 'low' | 'medium' | 'high';
   shadowsEnabled: boolean;
@@ -507,16 +521,7 @@ export interface GameSettings {
   invertX?: boolean;
   crosshairColor?: string;
   crosshairStyle?: 'cross' | 'open' | 'circle' | 'dot';
-  mobileButtons: {
-    fire: MobileButtonLayout;
-    ads: MobileButtonLayout;
-    jump: MobileButtonLayout;
-    crouch: MobileButtonLayout;
-    prone: MobileButtonLayout;
-    reload: MobileButtonLayout;
-    grenade: MobileButtonLayout;
-    heal: MobileButtonLayout;
-  };
+  mobileButtons: Record<MobileButtonKey, MobileButtonLayout>;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -542,14 +547,19 @@ export const DEFAULT_SETTINGS: GameSettings = {
   crosshairColor: '#ffffff',
   crosshairStyle: 'cross',
   mobileButtons: {
-    fire: { scale: 1.0, opacity: 0.82, offsetX: 0, offsetY: 0 },
-    ads: { scale: 1.0, opacity: 0.82, offsetX: 0, offsetY: 0 },
-    jump: { scale: 1.0, opacity: 0.8, offsetX: 0, offsetY: 0 },
-    crouch: { scale: 1.0, opacity: 0.8, offsetX: 0, offsetY: 0 },
-    prone: { scale: 1.0, opacity: 0.78, offsetX: 0, offsetY: 0 },
-    reload: { scale: 1.0, opacity: 0.8, offsetX: 0, offsetY: 0 },
-    grenade: { scale: 1.0, opacity: 0.8, offsetX: 0, offsetY: 0 },
-    heal: { scale: 1.0, opacity: 0.8, offsetX: 0, offsetY: 0 },
+    joystick: { scale: 1.0, opacity: 0.85, offsetX: 0, offsetY: 0 },
+    fireLeft: { scale: 1.0, opacity: 0.82, offsetX: 0, offsetY: 0 },
+    fire: { scale: 1.0, opacity: 0.85, offsetX: 0, offsetY: 0 },
+    ads: { scale: 1.0, opacity: 0.85, offsetX: 0, offsetY: 0 },
+    jump: { scale: 1.0, opacity: 0.82, offsetX: 0, offsetY: 0 },
+    crouch: { scale: 1.0, opacity: 0.82, offsetX: 0, offsetY: 0 },
+    prone: { scale: 1.0, opacity: 0.8, offsetX: 0, offsetY: 0 },
+    reload: { scale: 1.0, opacity: 0.82, offsetX: 0, offsetY: 0 },
+    grenade: { scale: 1.0, opacity: 0.85, offsetX: 0, offsetY: 0 },
+    heal: { scale: 1.0, opacity: 0.85, offsetX: 0, offsetY: 0 },
+    bag: { scale: 1.0, opacity: 0.88, offsetX: 0, offsetY: 0 },
+    weaponSlot: { scale: 1.0, opacity: 0.92, offsetX: 0, offsetY: 0 },
+    minimap: { scale: 1.0, opacity: 0.95, offsetX: 0, offsetY: 0 },
   },
 };
 
